@@ -60,8 +60,22 @@ export default function HomePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center font-sans text-slate-500 text-sm">
-        Initializing O.R.B.I.T. Web Application...
+      <div className="min-h-screen bg-white flex flex-col items-center justify-center font-sans space-y-6">
+        <div className="relative flex items-center justify-center">
+          <div className="w-16 h-16 border-4 border-indigo-100 border-t-indigo-600 rounded-full animate-spin"></div>
+          <div className="absolute inset-0 flex items-center justify-center">
+            <Cpu className="w-6 h-6 text-indigo-600 animate-pulse" />
+          </div>
+        </div>
+
+        <div className="text-center space-y-1.5">
+          <h2 className="text-base font-bold text-slate-900 tracking-tight">O.R.B.I.T. Scientific Console</h2>
+          <p className="text-xs text-slate-500 font-medium">Initializing Bayesian Optimization Engine & Protocols...</p>
+        </div>
+
+        <div className="w-48 bg-slate-100 rounded-full h-1.5 overflow-hidden">
+          <div className="bg-indigo-600 h-full w-2/3 animate-pulse rounded-full"></div>
+        </div>
       </div>
     );
   }
