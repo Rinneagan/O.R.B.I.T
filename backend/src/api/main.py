@@ -64,6 +64,8 @@ class RecommendationRequest(BaseModel):
 def get_manager(config_name: str) -> ExperimentManager:
     config_file = Path("configs") / config_name
     if not config_file.exists():
+        config_file = Path("backend/configs") / config_name
+    if not config_file.exists():
         raise HTTPException(status_code=404, detail=f"Protocol config '{config_name}' not found.")
     try:
         return ExperimentManager(config_name)

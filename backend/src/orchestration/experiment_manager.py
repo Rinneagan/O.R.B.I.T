@@ -19,15 +19,20 @@ class ExperimentManager:
     """
     
     def __init__(self, config_name: str = "moringa_coagulation.yaml"):
-        config_path = f"configs/{config_name}"
-        self.spec = load_spec(config_path)
+        base_dir = Path(".")
+        if (Path("backend/configs") / config_name).exists():
+            base_dir = Path("backend")
+            
+        config_path = base_dir / "configs" / config_name
+        self.spec = load_spec(str(config_path))
         
         # Determine the data file dynamically based on the experiment name
-        self.data_file = Path(f"results/data/{self.spec.name}.csv")
+        self.data_file = base_dir / "results" / "data" / f"{self.spec.name}.csv"
         self.data_file.parent.mkdir(parents=True, exist_ok=True)
         
         # Load legacy GP config for non-experiment specific hyperparams
-        with open("configs/milestone5.yaml", "r") as f:
+        gp_config_path = base_dir / "configs" / "milestone5.yaml"
+        with open(gp_config_path, "r") as f:
             self.gp_config = yaml.safe_load(f)
             
         self.aeval = Interpreter()
