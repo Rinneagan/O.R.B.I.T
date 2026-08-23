@@ -1,0 +1,31 @@
+# Config for Milestone 5: Early Stopping & Evaluation
+
+bo_loop:
+  n_initial_samples: 5
+  n_bo_iterations: 15
+  random_seed: 42
+  history_file: "results/data/bo_history.csv"
+  # New M5 Parameters
+  early_stopping:
+    enabled: true
+    patience: 3
+    tolerance: 0.1
+
+gp_model:
+  n_restarts_optimizer: 10
+  kernel:
+    constant_value: 1.0
+    constant_value_bounds: [1e-3, 1e3]
+    length_scale: 1.0
+    length_scale_bounds: [1e-2, 1e2]
+    noise_level: 1.0
+    noise_level_bounds: [1e-5, 1e1]
+    nu: 2.5 
+
+acquisition:
+  type: "expected_improvement"
+  xi: 0.01 
+
+optimization:
+  method: "grid"
+  grid_resolution: 100

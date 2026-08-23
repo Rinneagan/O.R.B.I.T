@@ -1,0 +1,12 @@
+# Config for Milestone 2: Gaussian Process Regression
+
+gp_model:
+  n_restarts_optimizer: 10
+  kernel:
+    constant_value: 1.0
+    constant_value_bounds: [1e-3, 1e3]
+    length_scale: 1.0
+    length_scale_bounds: [1e-2, 1e2]
+    noise_level: 1.0
+    noise_level_bounds: [1e-5, 1e1]
+    nu: 2.5 # Matern smoothness parameter

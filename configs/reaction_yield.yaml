@@ -1,0 +1,18 @@
+experiment:
+  name: reaction_yield
+  parameters:
+    - name: Temperature
+      type: continuous
+      bounds: [20.0, 100.0]
+      units: C
+    - name: Pressure
+      type: continuous
+      bounds: [1.0, 5.0]
+      units: atm
+    - name: Catalyst
+      type: categorical
+      categories: [A, B, C]
+  objectives:
+    - name: Yield
+      direction: maximize
+  noise_model: heteroscedastic

@@ -1,0 +1,9 @@
+# Config for Milestone 3: Acquisition Functions
+
+acquisition:
+  type: "expected_improvement"
+  xi: 0.01  # Exploration jitter
+
+optimization:
+  method: "grid"
+  grid_resolution: 100 # 100x100 grid for 2D space

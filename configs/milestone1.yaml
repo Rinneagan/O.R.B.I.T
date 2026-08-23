@@ -1,0 +1,13 @@
+# Config for Milestone 1: Synthetic Experimental Environment
+
+experiment:
+  random_seed: 42
+  budget: 50         # Number of total evaluations in a BO loop
+  n_initial: 5       # Initial random/LHS samples before BO takes over
+
+design_space:
+  ph: [4.0, 9.0]
+  dosage: [20.0, 150.0]
+
+simulation:
+  noise_std: 0.5     # Standard deviation of Gaussian noise added to observations
