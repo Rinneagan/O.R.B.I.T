@@ -11,13 +11,13 @@ Through rigorous multi-seed benchmarking across 2D synthetic domains, we have pr
 
 ## The O.R.B.I.T. Research Interface
 
-With the mathematical backend fully validated, O.R.B.I.T. is now accessible via a **Sterile High-Tech Lab Console**. 
+With the mathematical backend fully validated, O.R.B.I.T. is now accessible via a **Restrained Scientific Instrument Interface**. 
 
-Built with Streamlit and Plotly, the UI acts strictly as a thin display layer over the core scientific orchestration modules. It provides:
-1. **Raw Data Input Terminal**: A rigorous provenance ledger to log experiments (pH, Dosage, Initial/Final Turbidity) while automatically calculating derived quantities (Removal Efficiency) and filtering out excluded/failed runs.
-2. **Acquisition Targeting HUD**: Explicit, interpretable recommendations detailing *why* an experiment was chosen (exploration vs. exploitation), complete with 95% predictive intervals.
-3. **Surrogate Topography Analysis**: 2D contours and interactive 3D response surfaces to visualize exactly what the GP has learned, where it is uncertain, and 1D marginal effect slices.
-4. **System Performance Metrics**: Dual-axis algorithmic convergence tracking the best observed removal alongside the Expected Improvement history.
+Built with Streamlit and Plotly, the UI acts strictly as a thin display layer over the core scientific orchestration modules. It utilizes a centralized design system (`src/ui/theme.py`) to ensure professional, laboratory-grade aesthetics. It provides:
+1. **Data Input**: A rigorous provenance ledger to log experiments (pH, Dosage, Initial/Final Turbidity) while automatically calculating derived quantities (Removal Efficiency) and filtering out excluded/failed runs.
+2. **Targeting**: Explicit, interpretable recommendations detailing *why* an experiment was chosen (exploration vs. exploitation), complete with 95% predictive intervals.
+3. **Surrogate Model**: 2D contours and interactive 3D response surfaces to visualize exactly what the GP has learned, where it is uncertain, and 1D marginal effect slices.
+4. **Evaluation**: Dual-axis algorithmic convergence tracking the best observed removal alongside the Expected Improvement history.
 
 ### Launching the Interface
 1. Activate your virtual environment.
