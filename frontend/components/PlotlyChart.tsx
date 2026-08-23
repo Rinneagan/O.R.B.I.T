@@ -33,7 +33,7 @@ export default function PlotlyChart({ data, layout, style }: PlotlyChartProps) {
         margin: { l: 40, r: 40, b: 40, t: 40 },
         paper_bgcolor: "#FFFFFF",
         plot_bgcolor: "#FFFFFF",
-        font: { family: "Arial, Helvetica, sans-serif", color: "#1A202C" },
+        font: { family: "'Zilla Slab', Georgia, serif", color: "#1A202C" },
         ...layout,
       }}
       useResizeHandler
