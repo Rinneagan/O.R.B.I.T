@@ -1,0 +1,9 @@
+numpy
+scipy
+scikit-learn
+matplotlib
+pyyaml
+pandas
+streamlit
+plotly
+asteval>=1.0.0
