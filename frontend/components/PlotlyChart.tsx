@@ -19,7 +19,7 @@ export default function PlotlyChart({ data, layout, style }: PlotlyChartProps) {
 
   if (!Plot) {
     return (
-      <div className="w-full h-80 flex items-center justify-center border border-gray-200 bg-slate-50 text-gray-400 font-sans text-sm rounded">
+      <div className="w-full h-80 flex items-center justify-center border border-gray-200 bg-slate-50 text-gray-400 font-sans text-sm rounded-xl">
         Loading visualization engine...
       </div>
     );
