@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [tool.poetry]
 name = "adaptive-lab"
-version = "0.1.0"
+version = "0.1.1"
 description = "O.R.B.I.T: Optimization-driven Research through Bayesian Iterative Trial design for chemical and environmental processes"
 authors = ["ORBIT Team <orbit@example.com>"]
 package-mode = false
 
 [project]
 name = "adaptive-lab"
-version = "0.1.0"
+version = "0.1.1"
 description = "O.R.B.I.T: Optimization-driven Research through Bayesian Iterative Trial design for chemical and environmental processes"
 readme = "README.md"
 requires-python = ">=3.9"

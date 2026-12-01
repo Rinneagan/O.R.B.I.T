@@ -191,3 +191,17 @@ def test_batch_append_is_atomic_and_keeps_previous_ledger(temp_manager):
     assert len(temp_manager.df) == 1
     assert temp_manager.data_file.read_text(encoding="utf-8") == original_csv
     assert "ORBIT-002" in backup_path.read_text(encoding="utf-8")
+
+
+def test_study_works_without_research_config_files(test_study, seeded_test_manager):
+    """The packaged app ships only study protocols, not configs/milestone*.yaml."""
+    from pathlib import Path
+
+    from src.orchestration.experiment_manager import ExperimentManager
+
+    for milestone in Path("configs").glob("milestone*.yaml"):
+        milestone.unlink()
+
+    manager = ExperimentManager(test_study)
+    assert manager.get_recommendation(batch_size=2)["status"] == "success"
+    assert manager.get_diagnostics()["status"] == "success"

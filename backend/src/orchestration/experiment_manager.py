@@ -2,15 +2,19 @@ import pandas as pd
 import numpy as np
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from datetime import datetime
+import copy
 import os
 import shutil
 import tempfile
 from src.models.gp import GaussianProcessModel
+
+DEFAULT_ACQUISITION_CONFIG = {
+    "acquisition": {"type": "expected_improvement", "xi": 0.01},
+}
 from src.acquisition.ei import ExpectedImprovement
 from src.acquisition.ucb import UpperConfidenceBound
 from src.schema.experiment_spec import load_spec, ExperimentSpec, ParameterSpec
 from asteval import Interpreter
-import yaml
 from pathlib import Path
 import itertools
 
@@ -33,10 +37,9 @@ class ExperimentManager:
         self.data_file = base_dir / "results" / "data" / f"{self.spec.name}.csv"
         self.data_file.parent.mkdir(parents=True, exist_ok=True)
         
-        # Load legacy GP config for non-experiment specific hyperparams
-        gp_config_path = base_dir / "configs" / "milestone5.yaml"
-        with open(gp_config_path, "r") as f:
-            self.gp_config = yaml.safe_load(f)
+        # Acquisition used when a protocol does not choose one. Built in so a
+        # study opens without any research config files next to it.
+        self.gp_config = copy.deepcopy(DEFAULT_ACQUISITION_CONFIG)
             
         self.aeval = Interpreter()
         

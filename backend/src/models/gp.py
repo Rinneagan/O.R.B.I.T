@@ -4,12 +4,29 @@ import numpy as np
 from sklearn.gaussian_process import GaussianProcessRegressor
 from sklearn.gaussian_process.kernels import Matern, ConstantKernel, WhiteKernel
 from sklearn.preprocessing import MinMaxScaler
+import copy
 import hashlib
 import logging
 from collections import OrderedDict
 from typing import Optional
 
 logger = logging.getLogger(__name__)
+
+# Built-in GP settings, so the app never depends on a config file being present
+# (the packaged release ships only study protocols). Matches the values the
+# research configs (configs/milestone2.yaml, milestone5.yaml) have always used.
+DEFAULT_GP_CONFIG = {
+    "n_restarts_optimizer": 10,
+    "kernel": {
+        "constant_value": 1.0,
+        "constant_value_bounds": [1e-3, 1e3],
+        "length_scale": 1.0,
+        "length_scale_bounds": [1e-2, 1e2],
+        "noise_level": 1.0,
+        "noise_level_bounds": [1e-5, 1e1],
+        "nu": 2.5,
+    },
+}
 
 # Above this many trials, hyperparameters are first tuned (with restarts) on a
 # fixed random sample, then refined with a single optimiser pass on all trials.
@@ -31,13 +48,16 @@ class GaussianProcessModel:
     """
     def __init__(
         self,
-        config_path: str = "configs/milestone2.yaml",
+        config_path: Optional[str] = None,
         alpha=None,
         ard: bool = True,
         n_restarts: Optional[int] = None,
     ):
-        with open(config_path, "r") as f:
-            self.config = yaml.safe_load(f)["gp_model"]
+        if config_path is None:
+            self.config = copy.deepcopy(DEFAULT_GP_CONFIG)
+        else:
+            with open(config_path, "r") as f:
+                self.config = yaml.safe_load(f)["gp_model"]
 
         self.ard = ard
         self.alpha_arg = alpha
