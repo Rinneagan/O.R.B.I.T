@@ -24,8 +24,7 @@ dependencies = [
     "pandas",
     "plotly",
     "asteval>=1.0.0",
-    "fastapi",
-    "uvicorn",
+    "PySide6",
 ]
 
 [project.optional-dependencies]

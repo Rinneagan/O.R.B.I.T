@@ -4,35 +4,28 @@ from src.models.gp import GaussianProcessModel
 
 def compute_gp_diagnostics(X: np.ndarray, y: np.ndarray, alpha: float = 1e-6, direction: str = 'maximize') -> Dict[str, Any]:
     n_samples = len(X)
-    if n_samples < 2:
+    if n_samples < 3:
         return {
             "status": "insufficient_data",
-            "message": "At least 2 completed experiments are required for diagnostics."
+            "message": "At least 3 completed experiments are required for leave-one-out diagnostics."
         }
-        
+
     loo_preds = []
     loo_stds = []
-    
-    if n_samples >= 3:
-        for i in range(n_samples):
-            mask = np.ones(n_samples, dtype=bool)
-            mask[i] = False
-            
-            X_train, y_train = X[mask], y[mask]
-            X_val, y_val = X[i:i+1], y[i:i+1]
-            
-            gp = GaussianProcessModel(alpha=alpha)
-            gp.fit(X_train, y_train)
-            
-            mean, std = gp.predict(X_val, return_std=True)
-            loo_preds.append(float(mean[0]))
-            loo_stds.append(float(std[0]))
-    else:
+
+    for i in range(n_samples):
+        mask = np.ones(n_samples, dtype=bool)
+        mask[i] = False
+
+        X_train, y_train = X[mask], y[mask]
+        X_val = X[i:i+1]
+
         gp = GaussianProcessModel(alpha=alpha)
-        gp.fit(X, y)
-        mean, std = gp.predict(X, return_std=True)
-        loo_preds = mean.tolist()
-        loo_stds = std.tolist()
+        gp.fit(X_train, y_train)
+
+        mean, std = gp.predict(X_val, return_std=True)
+        loo_preds.append(float(mean[0]))
+        loo_stds.append(float(std[0]))
         
     loo_preds = np.array(loo_preds)
     loo_stds = np.array(loo_stds)

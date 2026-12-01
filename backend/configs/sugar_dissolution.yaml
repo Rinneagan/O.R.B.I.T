@@ -1,0 +1,21 @@
+experiment:
+  name: sugar_dissolution
+  parameters:
+  - name: Water Temp
+    type: continuous
+    bounds:
+    - 20.0
+    - 40.0
+    units: C
+  - name: Stirring Speed
+    type: continuous
+    bounds:
+    - 100.0
+    - 400.0
+    units: rpm
+  objectives:
+  - name: dissolution time
+    direction: minimize
+  noise_model: gaussian
+  cost_per_trial: 0.0
+  hours_per_trial: 4.0
