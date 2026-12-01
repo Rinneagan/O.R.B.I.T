@@ -1,12 +1,7 @@
-import pytest
-from fastapi.testclient import TestClient
-from src.orchestration.experiment_manager import ExperimentManager
-from src.api.main import app
+from src.desktop import service
 
-client = TestClient(app)
-
-def test_batch_recommendations_kriging_believer():
-    manager = ExperimentManager("moringa_coagulation.yaml")
+def test_batch_recommendations_kriging_believer(seeded_test_manager):
+    manager = seeded_test_manager
     res = manager.get_recommendation(batch_size=4)
     
     assert res["status"] == "success"
@@ -24,13 +19,8 @@ def test_batch_recommendations_kriging_believer():
         assert "acquisition" in cand
         assert "rationale" in cand
 
-def test_batch_api_endpoint():
-    response = client.post("/api/recommendations", json={
-        "config_name": "moringa_coagulation.yaml",
-        "batch_size": 3
-    })
-    assert response.status_code == 200
-    data = response.json()
+def test_batch_service(test_study, seeded_test_manager):
+    data = service.get_recommendation(test_study, batch_size=3)
     assert data["status"] == "success"
     assert data["batchSize"] == 3
     assert len(data["batch"]) == 3

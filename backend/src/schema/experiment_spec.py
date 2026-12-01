@@ -50,6 +50,10 @@ class ExperimentSpec:
     constraints: List[Any] = field(default_factory=list)
     noise_model: str = "gaussian"
     acquisition: Optional[Dict[str, Any]] = None
+    cost_per_trial: float = 100.0
+    hours_per_trial: float = 2.0
+    budget_limit: Optional[float] = None
+    simulator_id: Optional[str] = None
 
     def validate(self):
         param_names = []
@@ -95,7 +99,11 @@ def load_spec(file_path: str) -> ExperimentSpec:
         objectives=objectives,
         constraints=exp.get('constraints', []),
         noise_model=exp.get('noise_model', 'gaussian'),
-        acquisition=exp.get('acquisition', data.get('acquisition'))
+        acquisition=exp.get('acquisition', data.get('acquisition')),
+        cost_per_trial=float(exp.get('cost_per_trial', 100.0)),
+        hours_per_trial=float(exp.get('hours_per_trial', 2.0)),
+        budget_limit=float(exp['budget_limit']) if exp.get('budget_limit') is not None else None,
+        simulator_id=exp.get('simulator_id'),
     )
     spec.validate()
     return spec
@@ -127,10 +135,16 @@ def dump_spec(spec: ExperimentSpec, file_path: str) -> None:
             'name': spec.name,
             'parameters': parameters,
             'objectives': objectives,
-            'noise_model': spec.noise_model
+            'noise_model': spec.noise_model,
+            'cost_per_trial': float(spec.cost_per_trial),
+            'hours_per_trial': float(spec.hours_per_trial),
         }
     }
-    
+
+    if spec.budget_limit is not None:
+        data['experiment']['budget_limit'] = float(spec.budget_limit)
+    if spec.simulator_id:
+        data['experiment']['simulator_id'] = spec.simulator_id
     if spec.constraints:
         data['experiment']['constraints'] = spec.constraints
         

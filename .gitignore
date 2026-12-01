@@ -31,3 +31,10 @@ results/data/temp_*.csv
 Thumbs.db
 .env
 .env*.local
+
+# PyInstaller build output
+backend/build/
+backend/dist/
+
+# Backups
+*.bak
