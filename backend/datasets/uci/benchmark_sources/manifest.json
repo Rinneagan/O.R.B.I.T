@@ -1,0 +1,210 @@
+{
+  "catalog_title": "O.R.B.I.T. UCI benchmark source archives",
+  "catalog_version": 1,
+  "retrieved_utc": "2026-11-30T16:55:46.522035+00:00",
+  "important_usage_note": "These independent historical datasets are for documented offline prediction or replay evaluation. They are not pooled training data for a global optimizer and do not establish prospective laboratory gains.",
+  "datasets": [
+    {
+      "id": "505",
+      "slug": "qsar_aquatic_toxicity",
+      "name": "QSAR Aquatic Toxicity",
+      "doi": "10.24432/C5SG7H",
+      "citation": "Ballabio, D., Cassotti, M., Consonni, V., & Todeschini, R. (2014). QSAR aquatic toxicity [Dataset]. UCI Machine Learning Repository.",
+      "kind": "chemical_historical",
+      "source_url": "https://archive.ics.uci.edu/static/public/505/qsar+aquatic+toxicity.zip",
+      "repository_url": "https://archive.ics.uci.edu/dataset/505/qsar+aquatic+toxicity",
+      "notes": "546 historical compounds, eight descriptors, LC50 response; the supplied table has no compound identifiers, so use only for offline retrospective evaluation.",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "archive_path": "archives/505_qsar_aquatic_toxicity.zip",
+      "archive_sha256": "09e45d1b2b66c5bc871a64b87ad40e452623e1c2dc375e517e4769379a9db9cd",
+      "extracted_path": "extracted/505_qsar_aquatic_toxicity",
+      "extracted_files": [
+        "qsar_aquatic_toxicity.csv"
+      ]
+    },
+    {
+      "id": "291",
+      "slug": "airfoil_self_noise",
+      "name": "Airfoil Self-Noise",
+      "doi": "10.24432/C5VW2C",
+      "citation": "Brooks, T., Pope, D., & Marcolini, M. (1989). Airfoil Self-Noise [Dataset]. UCI Machine Learning Repository.",
+      "kind": "controlled_experiment",
+      "source_url": "https://archive.ics.uci.edu/static/public/291/airfoil+self+noise.zip",
+      "repository_url": "https://archive.ics.uci.edu/dataset/291/airfoil+self+noise",
+      "notes": "NASA anechoic wind-tunnel measurements; use group-aware evaluation if related airfoil conditions are identified.",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "archive_path": "archives/291_airfoil_self_noise.zip",
+      "archive_sha256": "5c7767ba53ad827d3f48ba1eb9434117f4892df8f10bc4c99e118a9e8a7ae07c",
+      "extracted_path": "extracted/291_airfoil_self_noise",
+      "extracted_files": [
+        "airfoil_self_noise.dat"
+      ]
+    },
+    {
+      "id": "165",
+      "slug": "concrete_compressive_strength",
+      "name": "Concrete Compressive Strength",
+      "doi": "10.24432/C5PK67",
+      "citation": "Yeh, I. (1998). Concrete Compressive Strength [Dataset]. UCI Machine Learning Repository.",
+      "kind": "mixture_experiment",
+      "source_url": "https://archive.ics.uci.edu/static/public/165/concrete+compressive+strength.zip",
+      "repository_url": "https://archive.ics.uci.edu/dataset/165/concrete+compressive+strength",
+      "notes": "Mixture composition and curing age; initial audit found 25 exact duplicate rows, so prevent leakage across evaluation splits and verify feasible mixture constraints before replay.",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "archive_path": "archives/165_concrete_compressive_strength.zip",
+      "archive_sha256": "dad85d14de8aee4e07479daa774e6b569a313715b71a3b92c95a07cf91c2c9a7",
+      "extracted_path": "extracted/165_concrete_compressive_strength",
+      "extracted_files": [
+        "Concrete_Data.xls",
+        "Concrete_Readme.txt"
+      ]
+    },
+    {
+      "id": "243",
+      "slug": "yacht_hydrodynamics",
+      "name": "Yacht Hydrodynamics",
+      "doi": "10.24432/C5XG7R",
+      "citation": "Gerritsma, J., Onnink, R., & Versluis, A. (1981). Yacht Hydrodynamics [Dataset]. UCI Machine Learning Repository.",
+      "kind": "controlled_experiment",
+      "source_url": "https://archive.ics.uci.edu/static/public/243/yacht+hydrodynamics.zip",
+      "repository_url": "https://archive.ics.uci.edu/dataset/243/yacht+hydrodynamics",
+      "notes": "308 Delft towing-tank experiments; multiple measurements derive from a limited set of hull forms.",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "archive_path": "archives/243_yacht_hydrodynamics.zip",
+      "archive_sha256": "aa52b68f88c4bb552187a53ef4c5753fa178f6a36035a3771c5bc04e078487ac",
+      "extracted_path": "extracted/243_yacht_hydrodynamics",
+      "extracted_files": [
+        "yacht_hydrodynamics.data"
+      ]
+    },
+    {
+      "id": "182",
+      "slug": "concrete_slump_test",
+      "name": "Concrete Slump Test",
+      "doi": "10.24432/C5FG7D",
+      "citation": "Yeh, I. (2007). Concrete Slump Test [Dataset]. UCI Machine Learning Repository.",
+      "kind": "mixture_experiment",
+      "source_url": "https://archive.ics.uci.edu/static/public/182/concrete+slump+test.zip",
+      "repository_url": "https://archive.ics.uci.edu/dataset/182/concrete+slump+test",
+      "notes": "103 mixture experiments with three outcomes; small sample size makes uncertainty reporting essential.",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "archive_path": "archives/182_concrete_slump_test.zip",
+      "archive_sha256": "68d6a6813261bf8ecf79d8d7cc82b665bd5e9e6800c7705a16e671688c78e491",
+      "extracted_path": "extracted/182_concrete_slump_test",
+      "extracted_files": [
+        "slump_test.data",
+        "slump_test.names"
+      ]
+    },
+    {
+      "id": "994",
+      "slug": "micro_gas_turbine_energy",
+      "name": "Micro Gas Turbine Electrical Energy Prediction",
+      "doi": "10.24432/C58S4T",
+      "citation": "Bielski, P., Kottonau, D., Bielski, P., & Bielski, P. (2024). Micro Gas Turbine Electrical Energy Prediction [Dataset]. UCI Machine Learning Repository.",
+      "kind": "time_series",
+      "source_url": "https://archive.ics.uci.edu/static/public/994/micro+gas+turbine+electrical+energy+prediction.zip",
+      "repository_url": "https://archive.ics.uci.edu/dataset/994/micro+gas+turbine+electrical+energy+prediction",
+      "notes": "Eight sequential runs with transient delays; preserve run boundaries and use the repository's recommended experiment splits.",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "archive_path": "archives/994_micro_gas_turbine_energy.zip",
+      "archive_sha256": "9a5b3fa76e24076c914b73378467539a550641e280015f5e2e88510b493f530f",
+      "extracted_path": "extracted/994_micro_gas_turbine_energy",
+      "extracted_files": [
+        "test.zip",
+        "train.zip"
+      ]
+    },
+    {
+      "id": "294",
+      "slug": "combined_cycle_power_plant",
+      "name": "Combined Cycle Power Plant",
+      "doi": "10.24432/C5002N",
+      "citation": "Tfekci, P. & Kaya, H. (2014). Combined Cycle Power Plant [Dataset]. UCI Machine Learning Repository.",
+      "kind": "operational_observations",
+      "source_url": "https://archive.ics.uci.edu/static/public/294/combined+cycle+power+plant.zip",
+      "repository_url": "https://archive.ics.uci.edu/dataset/294/combined+cycle+power+plant",
+      "notes": "Hourly full-load operational observations over six years; initial audit found 41 exact duplicate rows. Not randomized process-design trials.",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "archive_path": "archives/294_combined_cycle_power_plant.zip",
+      "archive_sha256": "cc7b2a4977c0a44e8221c91d9a7e5746b3c68186cff7e5c61c70af6432b98c7a",
+      "extracted_path": "extracted/294_combined_cycle_power_plant",
+      "extracted_files": [
+        "CCPP/Folds5x2_pp.ods",
+        "CCPP/Folds5x2_pp.xlsx",
+        "CCPP/Readme.txt",
+        "CCPP/Readme.txt~"
+      ]
+    },
+    {
+      "id": "551",
+      "slug": "gas_turbine_emissions",
+      "name": "Gas Turbine CO and NOx Emission Data Set",
+      "doi": "10.24432/C5WC95",
+      "citation": "Gas Turbine CO and NOx Emission Data Set (2019). [Dataset]. UCI Machine Learning Repository.",
+      "kind": "time_series",
+      "source_url": "https://archive.ics.uci.edu/static/public/551/gas+turbine+co+and+nox+emission+data+set.zip",
+      "repository_url": "https://archive.ics.uci.edu/dataset/551/gas+turbine+co+and+nox+emission+data+set",
+      "notes": "Chronologically ordered hourly observations; follow the repository's first-three-years/last-two-years split.",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "archive_path": "archives/551_gas_turbine_emissions.zip",
+      "archive_sha256": "55fdb1acc25f05bd9c77aac285c424e9154ffb0dbf1bbadb56b69a1142231295",
+      "extracted_path": "extracted/551_gas_turbine_emissions",
+      "extracted_files": [
+        "gt_2011.csv",
+        "gt_2012.csv",
+        "gt_2013.csv",
+        "gt_2014.csv",
+        "gt_2015.csv"
+      ]
+    },
+    {
+      "id": "106",
+      "slug": "water_treatment_plant",
+      "name": "Water Treatment Plant",
+      "doi": "10.24432/C5FS4C",
+      "citation": "Poch, M. (1993). Water Treatment Plant [Dataset]. UCI Machine Learning Repository.",
+      "kind": "time_series",
+      "source_url": "https://archive.ics.uci.edu/static/public/106/water+treatment+plant.zip",
+      "repository_url": "https://archive.ics.uci.edu/dataset/106/water+treatment+plant",
+      "notes": "Daily sensor measurements; UCI describes the task as clustering, not regression or process optimization. Initial audit found 591 '?' missing-value cells despite the repository page reporting none.",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "archive_path": "archives/106_water_treatment_plant.zip",
+      "archive_sha256": "44e8cc2b294ce8d2d2c7c6a9bbb33dde463591c47add23f85e83ae67a94a0f31",
+      "extracted_path": "extracted/106_water_treatment_plant",
+      "extracted_files": [
+        "Index",
+        "water-treatment.data",
+        "water-treatment.names"
+      ]
+    },
+    {
+      "id": "374",
+      "slug": "appliances_energy_prediction",
+      "name": "Appliances Energy Prediction",
+      "doi": "10.24432/C5VC8G",
+      "citation": "Candanedo, L. (2017). Appliances Energy Prediction [Dataset]. UCI Machine Learning Repository.",
+      "kind": "time_series",
+      "source_url": "https://archive.ics.uci.edu/static/public/374/appliances+energy+prediction.zip",
+      "repository_url": "https://archive.ics.uci.edu/dataset/374/appliances+energy+prediction",
+      "notes": "Ten-minute observations over 4.5 months; preserve chronological order and avoid random row splits for temporal claims.",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "archive_path": "archives/374_appliances_energy_prediction.zip",
+      "archive_sha256": "2fccf354445d886e7917620b0195db1f3e3e34d5a067a93b844694a4c561255a",
+      "extracted_path": "extracted/374_appliances_energy_prediction",
+      "extracted_files": [
+        "energydata_complete.csv"
+      ]
+    }
+  ]
+}

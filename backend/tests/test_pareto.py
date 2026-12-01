@@ -1,10 +1,7 @@
 import pytest
 import numpy as np
-from fastapi.testclient import TestClient
 from src.optimization.pareto import find_pareto_frontier
-from src.api.main import app
-
-client = TestClient(app)
+from src.desktop import service
 
 def test_find_pareto_frontier():
     # 2 objectives (obj1: maximize, obj2: minimize)
@@ -25,10 +22,8 @@ def test_find_pareto_frontier():
     assert is_pareto[2] is True or is_pareto[2] == True
     assert set(pareto_indices) == {0, 2}
 
-def test_pareto_api_endpoint():
-    response = client.get("/api/pareto/moringa_coagulation.yaml")
-    assert response.status_code == 200
-    data = response.json()
+def test_pareto_service(test_study):
+    data = service.get_pareto_frontier(test_study)
     assert data["status"] in ["success", "insufficient_data"]
     if data["status"] == "success":
         assert "paretoCount" in data

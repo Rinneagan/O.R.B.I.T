@@ -6,5 +6,4 @@ pyyaml
 pandas
 plotly
 asteval>=1.0.0
-fastapi
-uvicorn
+PySide6

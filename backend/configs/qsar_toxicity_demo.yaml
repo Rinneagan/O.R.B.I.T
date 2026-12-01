@@ -1,0 +1,19 @@
+experiment:
+  name: qsar_toxicity_demo
+  parameters:
+  - name: TPSA_Tot
+    type: continuous
+    bounds:
+    - 0.0
+    - 347.32
+  - name: MLOGP
+    type: continuous
+    bounds:
+    - -6.446
+    - 9.148
+  objectives:
+  - name: LC50
+    direction: minimize
+  noise_model: gaussian
+  cost_per_trial: 0.0
+  hours_per_trial: 0.0

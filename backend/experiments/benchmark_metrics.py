@@ -20,7 +20,7 @@ def run_benchmark():
 
     print("=== ORBIT BENCHMARK RESULTS ===")
     objectives = [
-        ("Moringa Coagulation Water Purification (Custom Smooth)", CustomSmoothObjective, 95.0),
+        ("Smooth Synthetic Optimization Benchmark", CustomSmoothObjective, 95.0),
         ("High-Sensitivity Chemical Response (Custom Sharp)", CustomSharpObjective, 98.0),
         ("Branin Synthetic Optimization Benchmark", BraninObjective, 100.0),
         ("Six-Hump Camel Non-Convex Benchmark", SixHumpCamelObjective, 100.0)

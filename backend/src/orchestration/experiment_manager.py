@@ -2,6 +2,9 @@ import pandas as pd
 import numpy as np
 from typing import Dict, List, Tuple, Any, Optional
 from datetime import datetime
+import os
+import shutil
+import tempfile
 from src.models.gp import GaussianProcessModel
 from src.acquisition.ei import ExpectedImprovement
 from src.acquisition.ucb import UpperConfidenceBound
@@ -18,7 +21,7 @@ class ExperimentManager:
     and interfaces with the core scientific modules (GP, EI).
     """
     
-    def __init__(self, config_name: str = "moringa_coagulation.yaml"):
+    def __init__(self, config_name: str):
         base_dir = Path(".")
         if (Path("backend/configs") / config_name).exists():
             base_dir = Path("backend")
@@ -67,72 +70,168 @@ class ExperimentManager:
     def _validate_raw_data(self, data: Dict[str, Any]) -> None:
         """Strict validation of raw inputs against the schema."""
         valid_statuses = ['Planned', 'Completed', 'Failed', 'Excluded']
-        if 'Status' in data and data['Status'] not in valid_statuses:
+        status = data.get('Status', 'Completed')
+        if status not in valid_statuses:
             raise ValueError(f"Status must be one of {valid_statuses}")
             
         for p in self.spec.parameters:
             val = data.get(p.name)
             if val is None or pd.isna(val) or val == "":
-                continue
+                raise ValueError(f"Parameter '{p.name}' is required for every trial.")
                 
             if p.type in ['continuous', 'integer']:
                 try:
                     val = float(val)
-                except ValueError:
+                except (TypeError, ValueError):
                     raise ValueError(f"Parameter {p.name} must be numeric.")
+                if not np.isfinite(val):
+                    raise ValueError(f"Parameter {p.name} must be finite.")
                 if not (p.bounds[0] <= val <= p.bounds[1]):
                     raise ValueError(f"{p.name} ({val}) is out of bounds {p.bounds}.")
+                if p.type == 'integer' and not val.is_integer():
+                    raise ValueError(f"Parameter {p.name} must be an integer.")
+                data[p.name] = int(val) if p.type == 'integer' else val
             elif p.type == 'categorical':
                 if val not in p.categories:
                     raise ValueError(f"{p.name} ({val}) is not a valid category {p.categories}.")
 
-    def add_experiment(self, raw_data: Dict[str, Any]) -> str:
-        """
-        Accepts raw measurements, validates them, calculates derived quantities,
-        and saves to the provenance trail.
-        """
+        params = {p.name: data[p.name] for p in self.spec.parameters}
+        if not self._is_feasible(params):
+            raise ValueError("Trial violates one or more protocol constraints.")
+
+    def _prepare_experiment(self, raw_data: Dict[str, Any]) -> Dict[str, Any]:
+        """Validate and normalize one observation without changing the ledger."""
+        raw_data = dict(raw_data)
+        raw_data.setdefault('Status', 'Completed')
         self._validate_raw_data(raw_data)
         
         if 'Timestamp' not in raw_data:
             raw_data['Timestamp'] = datetime.now().isoformat()
             
-        if 'Experiment_ID' not in raw_data:
+        if not raw_data.get('Experiment_ID'):
             count = len(self.df) + 1
             raw_data['Experiment_ID'] = f"ORBIT-{count:03d}"
             
         # Calculate derived quantities
         for obj in self.spec.objectives:
             if obj.derived_from:
-                # Ensure all required inputs are present and not nan
-                can_compute = True
-                for inp in obj.derived_from.inputs:
-                    val = raw_data.get(inp)
-                    if val is None or pd.isna(val) or val == "":
-                        can_compute = False
-                        break
-                
-                if can_compute and raw_data.get('Status') == 'Completed':
+                if raw_data.get('Status') == 'Completed':
+                    missing = [
+                        inp for inp in obj.derived_from.inputs
+                        if raw_data.get(inp) is None or pd.isna(raw_data.get(inp)) or raw_data.get(inp) == ""
+                    ]
+                    if missing:
+                        raise ValueError(
+                            f"Completed trial requires inputs for derived objective '{obj.name}': "
+                            + ", ".join(missing)
+                        )
                     # Set variables in asteval environment
                     for inp in obj.derived_from.inputs:
                         self.aeval.symtable[inp] = float(raw_data[inp])
                     try:
+                        self.aeval.error = []
                         result = self.aeval(obj.derived_from.expression)
                         if len(self.aeval.error) > 0:
                             raise ValueError(f"Evaluation error for {obj.name}: {self.aeval.error[0].get_error()}")
+                        if not np.isfinite(float(result)):
+                            raise ValueError(f"Derived objective '{obj.name}' must be finite.")
                         raw_data[obj.name] = result
                     except Exception as e:
                         raise ValueError(f"Failed to calculate derived quantity {obj.name}: {str(e)}")
                 else:
                     raw_data[obj.name] = np.nan
+            elif raw_data.get('Status') == 'Completed':
+                value = raw_data.get(obj.name)
+                try:
+                    value = float(value)
+                except (TypeError, ValueError):
+                    raise ValueError(f"Completed trial requires a numeric value for objective '{obj.name}'.")
+                if not np.isfinite(value):
+                    raise ValueError(f"Objective '{obj.name}' must be finite.")
+                raw_data[obj.name] = value
         
-        # Ensure all columns exist
-        row_data = {col: raw_data.get(col, np.nan) for col in self.columns}
+        return {col: raw_data.get(col, np.nan) for col in self.columns}
         
-        new_row = pd.DataFrame([row_data])
-        self.df = pd.concat([self.df, new_row], ignore_index=True)
-        self.df.to_csv(self.data_file, index=False)
-        
-        return row_data['Experiment_ID']
+    def _write_ledger(self, dataframe: pd.DataFrame) -> None:
+        """Persist a complete ledger atomically and retain the prior version as .bak."""
+        self.data_file.parent.mkdir(parents=True, exist_ok=True)
+        temp_path = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                dir=str(self.data_file.parent), suffix=".tmp", delete=False
+            ) as temp_file:
+                temp_path = temp_file.name
+            dataframe.to_csv(temp_path, index=False)
+            if self.data_file.exists():
+                shutil.copy2(self.data_file, self.data_file.with_suffix(self.data_file.suffix + ".bak"))
+            os.replace(temp_path, self.data_file)
+        finally:
+            if temp_path and os.path.exists(temp_path):
+                os.unlink(temp_path)
+
+    def add_experiments(self, observations: List[Dict[str, Any]]) -> List[str]:
+        """Validate a batch before appending it so failed imports cannot partially write."""
+        existing_ids = set()
+        if 'Experiment_ID' in self.df.columns:
+            existing_ids = set(self.df['Experiment_ID'].dropna().astype(str))
+
+        rows = []
+        ids = []
+        for observation in observations:
+            data = dict(observation)
+            if not data.get('Experiment_ID'):
+                data['Experiment_ID'] = f"ORBIT-{len(self.df) + len(rows) + 1:03d}"
+            row = self._prepare_experiment(data)
+            exp_id = str(row['Experiment_ID'])
+            if exp_id in existing_ids:
+                raise ValueError(f"Duplicate Experiment_ID '{exp_id}'.")
+            existing_ids.add(exp_id)
+            rows.append(row)
+            ids.append(exp_id)
+
+        if rows:
+            updated = pd.concat([self.df, pd.DataFrame(rows, columns=self.columns)], ignore_index=True)
+            self._write_ledger(updated)
+            self.df = updated
+        return ids
+
+    def replace_experiments(self, observations: List[Dict[str, Any]]) -> None:
+        """Validate and atomically replace all rows in the observation ledger."""
+        rows = []
+        seen_ids = set()
+        for index, observation in enumerate(observations):
+            data = dict(observation)
+            if not data.get('Experiment_ID'):
+                data['Experiment_ID'] = f"ORBIT-{index + 1:03d}"
+            row = self._prepare_experiment(data)
+            exp_id = str(row['Experiment_ID'])
+            if exp_id in seen_ids:
+                raise ValueError(f"Duplicate Experiment_ID '{exp_id}'.")
+            seen_ids.add(exp_id)
+            rows.append(row)
+        updated = pd.DataFrame(rows, columns=self.columns)
+        self._write_ledger(updated)
+        self.df = updated
+
+    def restore_backup(self) -> int:
+        """Restore the validated previous ledger while preserving the current ledger as the new backup."""
+        backup_path = self.data_file.with_suffix(self.data_file.suffix + ".bak")
+        if not backup_path.exists():
+            raise FileNotFoundError(f"No ledger backup exists at {backup_path}.")
+        backup_df = pd.read_csv(backup_path)
+        unknown_columns = sorted(set(backup_df.columns) - set(self.columns))
+        if unknown_columns:
+            raise ValueError(
+                "Ledger backup contains columns not defined by this protocol: "
+                + ", ".join(unknown_columns)
+            )
+        rows = backup_df.astype(object).where(pd.notnull(backup_df), None).to_dict(orient="records")
+        self.replace_experiments(rows)
+        return len(rows)
+
+    def add_experiment(self, raw_data: Dict[str, Any]) -> str:
+        """Validate, normalize, and persist one experimental observation."""
+        return self.add_experiments([raw_data])[0]
         
     def _encode_X(self, df_subset: pd.DataFrame) -> np.ndarray:
         """
@@ -164,7 +263,7 @@ class ExperimentManager:
         idx = 0
         for p in self.spec.parameters:
             if p.type in ['continuous', 'integer']:
-                result[p.name] = x_encoded[idx]
+                result[p.name] = int(round(float(x_encoded[idx]))) if p.type == 'integer' else x_encoded[idx]
                 idx += 1
             elif p.type == 'categorical':
                 # Argmax of the one-hot segment
@@ -226,12 +325,20 @@ class ExperimentManager:
         
         cont_params = [p for p in self.spec.parameters if p.type in ['continuous', 'integer']]
         cat_params = [p for p in self.spec.parameters if p.type == 'categorical']
-        
-        grid_size = 40
+
         if cont_params:
-            axes = [np.linspace(p.bounds[0], p.bounds[1], grid_size) for p in cont_params]
-            mesh = np.meshgrid(*axes)
-            cont_grid = np.c_[[m.ravel() for m in mesh]].T
+            from scipy.stats import qmc
+            from scipy.optimize import minimize
+
+            n_qmc = min(2048, max(512, 256 * len(cont_params)))
+            sampler = qmc.LatinHypercube(d=len(cont_params), seed=42)
+            unit_pts = sampler.random(n=n_qmc)
+            cont_grid = np.zeros_like(unit_pts)
+            for idx, p in enumerate(cont_params):
+                lo, hi = float(p.bounds[0]), float(p.bounds[1])
+                cont_grid[:, idx] = lo + unit_pts[:, idx] * (hi - lo)
+                if p.type == 'integer':
+                    cont_grid[:, idx] = np.clip(np.rint(cont_grid[:, idx]), lo, hi)
         else:
             cont_grid = np.array([[]])
             
@@ -292,12 +399,74 @@ class ExperimentManager:
                         if not self._is_feasible(row_dict):
                             ei_values[r_idx] = -float('inf')
                             
-                local_best_idx = np.argmax(ei_values)
-                local_max_ei = ei_values[local_best_idx]
-                
+                local_best_idx = int(np.argmax(ei_values))
+                local_max_ei = float(ei_values[local_best_idx])
+                local_best_x = full_grid[local_best_idx]
+
+                # Local L-BFGS-B continuous refinement from top feasible QMC seeds
+                if cont_params and np.isfinite(local_max_ei):
+                    top_k = np.argsort(ei_values)[-5:][::-1]
+                    cont_bounds = [(float(p.bounds[0]), float(p.bounds[1])) for p in cont_params]
+
+                    def _assemble_encoded(c_vec: np.ndarray) -> np.ndarray:
+                        if len(encoded_cat_part) == 0:
+                            return c_vec
+                        out_vec = np.zeros(X.shape[1], dtype=float)
+                        c_i, ct_i = 0, 0
+                        for p in self.spec.parameters:
+                            if p.type in ['continuous', 'integer']:
+                                out_vec[c_i] = c_vec[ct_i]
+                                c_i += 1
+                                ct_i += 1
+                            else:
+                                width = len(p.categories)
+                                p_idx = cat_params.index(p)
+                                start_cat = sum(len(cp.categories) for cp in cat_params[:p_idx])
+                                out_vec[c_i:c_i + width] = encoded_cat_part[start_cat:start_cat + width]
+                                c_i += width
+                        return out_vec
+
+                    def _extract_cont(full_vec: np.ndarray) -> np.ndarray:
+                        c_vals = []
+                        c_i = 0
+                        for p in self.spec.parameters:
+                            if p.type in ['continuous', 'integer']:
+                                c_vals.append(full_vec[c_i])
+                                c_i += 1
+                            else:
+                                c_i += len(p.categories)
+                        return np.array(c_vals, dtype=float)
+
+                    def _neg_acq(c_vec: np.ndarray) -> float:
+                        enc = _assemble_encoded(c_vec).reshape(1, -1)
+                        return -float(acq(enc, gp, y_best)[0])
+
+                    for seed_idx in top_k:
+                        if not np.isfinite(ei_values[seed_idx]):
+                            continue
+                        x0 = _extract_cont(full_grid[seed_idx])
+                        opt = minimize(_neg_acq, x0=x0, method="L-BFGS-B", bounds=cont_bounds, options={"maxiter": 25})
+                        cand_enc = _assemble_encoded(opt.x)
+                        cand_decoded = self._decode_X(cand_enc)
+                        cand_enc = self._encode_X(pd.DataFrame([cand_decoded]))[0]
+                        if getattr(self.spec, 'constraints', None) and not self._is_feasible(cand_decoded):
+                            continue
+                        cand_val = float(acq(cand_enc.reshape(1, -1), gp, y_best)[0])
+                        if cand_val > local_max_ei:
+                            local_max_ei = cand_val
+                            local_best_x = cand_enc
+
                 if local_max_ei > max_ei:
                     max_ei = local_max_ei
-                    best_x_encoded = full_grid[local_best_idx]
+                    best_x_encoded = local_best_x
+
+            if best_x_encoded is None or not np.isfinite(max_ei):
+                return {
+                    "status": "no_feasible_candidate",
+                    "message": "No feasible candidate was found. Review the protocol constraints and parameter bounds.",
+                    "recommendation": None,
+                    "batch": batch_results,
+                }
                     
             next_x_decoded = self._decode_X(best_x_encoded)
             mean_pred, std_pred = gp.predict(best_x_encoded.reshape(1, -1), return_std=True)
@@ -346,6 +515,7 @@ class ExperimentManager:
         return {
             "status": "success",
             "batchSize": batch_size,
+            "nObservations": int(len(y)),
             "recommendation": first_rec["recommendation"],
             "prediction": first_rec["prediction"],
             "acquisition": first_rec["acquisition"],
@@ -360,10 +530,10 @@ class ExperimentManager:
         """
         from src.evaluation.diagnostics import compute_gp_diagnostics
         X, y, alpha = self.get_valid_dataset()
-        if len(X) < 2:
+        if len(X) < 3:
             return {
                 "status": "insufficient_data",
-                "message": "At least 2 completed experiments are required for diagnostics."
+                "message": "At least 3 completed experiments are required for leave-one-out diagnostics."
             }
         return compute_gp_diagnostics(X, y, alpha=alpha, direction=self.spec.objectives[0].direction)
 

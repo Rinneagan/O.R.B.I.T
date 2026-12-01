@@ -1,0 +1,5 @@
+Experiment_ID,Timestamp,Water Temp,Stirring Speed,dissolution time,Status,Operator,Notes
+ORBIT-001,2026-11-29T19:14:11.857328,20.0,100.0,156.0,Completed,Essel,
+ORBIT-002,2026-11-29T19:14:51.162495,20.0,400.0,156.0,Completed,Essel,
+ORBIT-003,2026-11-29T19:20:42.185392,40.0,100.0,156.0,Completed,Essel,
+ORBIT-004,2026-11-29T19:21:09.128373,40.0,400.0,156.0,Completed,Essel,

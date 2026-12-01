@@ -1,10 +1,7 @@
 import pytest
 import numpy as np
-from fastapi.testclient import TestClient
 from src.evaluation.diagnostics import compute_gp_diagnostics
-from src.api.main import app
-
-client = TestClient(app)
+from src.desktop import service
 
 def test_compute_gp_diagnostics():
     np.random.seed(42)
@@ -26,10 +23,17 @@ def test_compute_gp_diagnostics():
     assert metrics["r2Score"] > 0.8
     assert metrics["picpCoverage"] >= 50.0
 
-def test_diagnostics_api_endpoint():
-    response = client.get("/api/diagnostics/moringa_coagulation.yaml")
-    assert response.status_code == 200
-    data = response.json()
+def test_compute_gp_diagnostics_requires_true_loo_predictions():
+    X = np.array([[0.0], [1.0]])
+    y = np.array([0.0, 1.0])
+
+    res = compute_gp_diagnostics(X, y)
+
+    assert res["status"] == "insufficient_data"
+    assert "At least 3" in res["message"]
+
+def test_diagnostics_service(test_study):
+    data = service.get_diagnostics(test_study)
     assert data["status"] in ["success", "insufficient_data"]
     if data["status"] == "success":
         assert "metrics" in data
