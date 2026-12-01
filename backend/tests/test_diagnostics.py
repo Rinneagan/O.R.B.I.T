@@ -38,3 +38,29 @@ def test_diagnostics_service(test_study):
     if data["status"] == "success":
         assert "metrics" in data
         assert "observations" in data
+
+
+def test_closed_form_loo_matches_refitting_with_fixed_kernel():
+    """The fast LOO must equal refitting n times with the same hyperparameters."""
+    from sklearn.gaussian_process import GaussianProcessRegressor
+
+    from src.evaluation.diagnostics import _closed_form_loo
+    from src.models.gp import GaussianProcessModel
+
+    rng = np.random.default_rng(0)
+    X = rng.uniform(0, 10, size=(15, 2))
+    y = np.sin(X[:, 0]) + 0.3 * X[:, 1] + rng.normal(0, 0.1, size=15)
+
+    fast_mean, fast_std = _closed_form_loo(X, y, alpha=None)
+
+    full = GaussianProcessModel(alpha=None)
+    full.fit(X, y)
+    X_scaled = full.scaler_X.transform(X)
+    y_mean, y_std = y.mean(), y.std()
+    for i in range(len(y)):
+        mask = np.arange(len(y)) != i
+        reg = GaussianProcessRegressor(kernel=full.gp.kernel_, optimizer=None, alpha=1e-10)
+        reg.fit(X_scaled[mask], (y[mask] - y_mean) / y_std)
+        mean, std = reg.predict(X_scaled[i:i + 1], return_std=True)
+        assert np.isclose(fast_mean[i], mean[0] * y_std + y_mean, atol=1e-6)
+        assert np.isclose(fast_std[i], std[0] * y_std, atol=1e-6)

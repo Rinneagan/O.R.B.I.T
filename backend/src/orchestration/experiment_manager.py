@@ -1,6 +1,6 @@
 import pandas as pd
 import numpy as np
-from typing import Dict, List, Tuple, Any, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from datetime import datetime
 import os
 import shutil
@@ -348,9 +348,16 @@ class ExperimentManager:
         else:
             cat_combinations = [()]
             
+        alpha_curr = None if alpha is None else np.asarray(alpha, dtype=float).copy()
+        fitted_kernel = None
         for batch_step in range(max(1, batch_size)):
-            gp = GaussianProcessModel(alpha=alpha)
-            gp.fit(X_curr, y_curr)
+            gp = GaussianProcessModel(alpha=alpha_curr)
+            # Optimise hyperparameters on real data only; later batch steps add
+            # believed (not measured) points, so they reuse the fitted kernel
+            # and only recompute the posterior.
+            gp.fit(X_curr, y_curr, kernel=fitted_kernel)
+            if fitted_kernel is None:
+                fitted_kernel = gp.gp.kernel_
             
             if acq_type == "upper_confidence_bound":
                 acq = UpperConfidenceBound(kappa=acq_config.get("kappa", 2.5))
@@ -394,9 +401,10 @@ class ExperimentManager:
                     
                 ei_values = acq(full_grid, gp, y_best)
                 if getattr(self.spec, 'constraints', None):
+                    checker = self._feasibility_checker()
                     for r_idx in range(len(full_grid)):
                         row_dict = self._decode_X(full_grid[r_idx])
-                        if not self._is_feasible(row_dict):
+                        if not checker(row_dict):
                             ei_values[r_idx] = -float('inf')
                             
                 local_best_idx = int(np.argmax(ei_values))
@@ -476,6 +484,8 @@ class ExperimentManager:
             # Kriging Believer: hallucinate y_pred as observation for next batch iteration
             X_curr = np.vstack([X_curr, best_x_encoded])
             y_curr = np.append(y_curr, mean_pred_val)
+            if alpha_curr is not None:
+                alpha_curr = np.append(alpha_curr, float(np.median(alpha_curr)))
             
             display_mean = mean_pred_val
             if self.spec.objectives[0].direction == 'minimize':
@@ -537,21 +547,34 @@ class ExperimentManager:
             }
         return compute_gp_diagnostics(X, y, alpha=alpha, direction=self.spec.objectives[0].direction)
 
-    def _is_feasible(self, param_dict: Dict[str, Any]) -> bool:
-        constraints = getattr(self.spec, 'constraints', None)
+    def _feasibility_checker(self) -> Callable[[Dict[str, Any]], bool]:
+        """Return a constraint checker that reuses one interpreter.
+
+        Creating an asteval Interpreter is far more expensive than evaluating
+        an expression, so candidate screening builds one and reuses it.
+        """
+        constraints = [str(c) for c in (getattr(self.spec, 'constraints', None) or [])]
         if not constraints:
-            return True
+            return lambda _params: True
         aeval = Interpreter()
-        for k, v in param_dict.items():
-            aeval.symtable[k] = v
-        for constraint in constraints:
-            try:
-                res = aeval(str(constraint))
-                if not bool(res):
+
+        def check(param_dict: Dict[str, Any]) -> bool:
+            for k, v in param_dict.items():
+                aeval.symtable[k] = v
+            for constraint in constraints:
+                try:
+                    aeval.error = []
+                    res = aeval(constraint)
+                    if aeval.error or not bool(res):
+                        return False
+                except Exception:
                     return False
-            except Exception:
-                return False
-        return True
+            return True
+
+        return check
+
+    def _is_feasible(self, param_dict: Dict[str, Any]) -> bool:
+        return self._feasibility_checker()(param_dict)
 
     def get_pareto_frontier(self) -> Dict[str, Any]:
         """

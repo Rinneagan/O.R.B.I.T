@@ -1,5 +1,7 @@
 import numpy as np
-from typing import Dict, Any, List
+from typing import Any, Dict, List, Tuple
+
+from scipy.linalg import cho_solve, cholesky
 from src.models.gp import GaussianProcessModel
 
 def compute_gp_diagnostics(X: np.ndarray, y: np.ndarray, alpha: float = 1e-6, direction: str = 'maximize') -> Dict[str, Any]:
@@ -10,25 +12,8 @@ def compute_gp_diagnostics(X: np.ndarray, y: np.ndarray, alpha: float = 1e-6, di
             "message": "At least 3 completed experiments are required for leave-one-out diagnostics."
         }
 
-    loo_preds = []
-    loo_stds = []
+    loo_preds, loo_stds = _closed_form_loo(X, y, alpha)
 
-    for i in range(n_samples):
-        mask = np.ones(n_samples, dtype=bool)
-        mask[i] = False
-
-        X_train, y_train = X[mask], y[mask]
-        X_val = X[i:i+1]
-
-        gp = GaussianProcessModel(alpha=alpha)
-        gp.fit(X_train, y_train)
-
-        mean, std = gp.predict(X_val, return_std=True)
-        loo_preds.append(float(mean[0]))
-        loo_stds.append(float(std[0]))
-        
-    loo_preds = np.array(loo_preds)
-    loo_stds = np.array(loo_stds)
     y_true = np.array(y)
     
     if direction == 'minimize':
@@ -66,6 +51,7 @@ def compute_gp_diagnostics(X: np.ndarray, y: np.ndarray, alpha: float = 1e-6, di
     return {
         "status": "success",
         "nSamples": n_samples,
+        "method": "exact leave-one-out with hyperparameters fitted on all completed trials",
         "metrics": {
             "mae": float(mae),
             "rmse": float(rmse),
@@ -74,3 +60,45 @@ def compute_gp_diagnostics(X: np.ndarray, y: np.ndarray, alpha: float = 1e-6, di
         },
         "observations": observation_residuals
     }
+
+
+def _closed_form_loo(X: np.ndarray, y: np.ndarray, alpha) -> Tuple[np.ndarray, np.ndarray]:
+    """Exact leave-one-out predictions from a single GP fit.
+
+    For a GP with fixed hyperparameters and training covariance K (noise
+    included), the prediction for point i from the other n-1 points is
+    (Rasmussen & Williams 2006, eq. 5.12):
+
+        mean_i = y_i - [K^-1 y]_i / [K^-1]_ii
+        var_i  = 1 / [K^-1]_ii
+
+    This replaces n separate refits (each with its own hyperparameter search)
+    with one fit plus one matrix inverse. Hyperparameters and input/output
+    scaling come from the full dataset, the standard fixed-hyperparameter LOO.
+    var_i is the variance of a new noisy observation; any fixed per-sample
+    alpha is removed so the interval matches GaussianProcessModel.predict.
+    """
+    gp = GaussianProcessModel(alpha=alpha)
+    gp.fit(X, y)
+    reg = gp.gp
+    X_scaled = gp.scaler_X.transform(X)
+
+    alpha_vec = np.broadcast_to(np.asarray(reg.alpha, dtype=float), (len(y),)).astype(float)
+    K = reg.kernel_(X_scaled) + np.diag(alpha_vec)
+
+    y_arr = np.asarray(y, dtype=float)
+    # Same target normalisation as GaussianProcessRegressor(normalize_y=True)
+    y_mean = float(np.mean(y_arr))
+    y_std = float(np.std(y_arr))
+    if y_std == 0.0:
+        y_std = 1.0
+    y_norm = (y_arr - y_mean) / y_std
+
+    L = cholesky(K, lower=True)
+    K_inv = cho_solve((L, True), np.eye(len(y_arr)))
+    K_inv_diag = np.diag(K_inv)
+
+    mean_norm = y_norm - (K_inv @ y_norm) / K_inv_diag
+    var_norm = np.clip(1.0 / K_inv_diag - alpha_vec, 1e-12, None)
+
+    return mean_norm * y_std + y_mean, np.sqrt(var_norm) * y_std

@@ -5,6 +5,7 @@ from sklearn.gaussian_process import GaussianProcessRegressor
 from sklearn.gaussian_process.kernels import Matern, ConstantKernel, WhiteKernel
 from sklearn.preprocessing import MinMaxScaler
 import logging
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -14,18 +15,42 @@ class GaussianProcessModel:
     Configured with a composite kernel: ConstantKernel * Matern(nu=2.5) + WhiteKernel
     to handle physical/chemical processes with experimental noise.
     """
-    def __init__(self, config_path: str = "configs/milestone2.yaml", alpha=None, ard: bool = True):
+    def __init__(
+        self,
+        config_path: str = "configs/milestone2.yaml",
+        alpha=None,
+        ard: bool = True,
+        n_restarts: Optional[int] = None,
+    ):
         with open(config_path, "r") as f:
             self.config = yaml.safe_load(f)["gp_model"]
 
         self.ard = ard
         self.alpha_arg = alpha
+        # None = scale restarts with data size (see restarts_for); an int forces a count.
+        self.n_restarts = n_restarts
         self.k_conf = self.config["kernel"]
         self.scaler_X = MinMaxScaler()
         self.is_fitted = False
         self.gp = self._build_gpr(n_features=1)
 
-    def _build_gpr(self, n_features: int) -> GaussianProcessRegressor:
+    def restarts_for(self, n_samples: int) -> int:
+        """Hyperparameter optimizer restarts for a dataset of n_samples.
+
+        Restarts guard against poor local optima, which matter most with little
+        data. Each restart costs a full O(n^3) optimisation, so larger datasets
+        use fewer: the likelihood surface is better determined there anyway.
+        """
+        if self.n_restarts is not None:
+            return int(self.n_restarts)
+        configured = int(self.config["n_restarts_optimizer"])
+        if n_samples <= 50:
+            return configured
+        if n_samples <= 150:
+            return min(configured, 3)
+        return min(configured, 1)
+
+    def _build_gpr(self, n_features: int, n_samples: int = 0) -> GaussianProcessRegressor:
         k_conf = self.k_conf
         constant_kernel = ConstantKernel(
             constant_value=float(k_conf["constant_value"]),
@@ -54,21 +79,30 @@ class GaussianProcessModel:
         return GaussianProcessRegressor(
             kernel=self.kernel,
             alpha=alpha_val,
-            n_restarts_optimizer=self.config["n_restarts_optimizer"],
+            n_restarts_optimizer=self.restarts_for(n_samples),
             random_state=42,
             normalize_y=True,
         )
 
-    def fit(self, X: np.ndarray, y: np.ndarray):
+    def fit(self, X: np.ndarray, y: np.ndarray, kernel=None, alpha=None):
         """
         Fits the GP model and optimizes hyperparameters via MLE.
 
         Args:
             X: Training features, shape (n_samples, n_features)
             y: Target values, shape (n_samples,)
+            kernel: Optional already-fitted kernel (e.g. another model's
+                ``gp.kernel_``). When given, its hyperparameters are kept as-is
+                and only the posterior is recomputed, which is far cheaper.
+            alpha: Optional per-sample noise overriding the constructor's alpha,
+                e.g. when the training set grows during batch selection.
         """
         logger.info(f"Fitting GP to {X.shape[0]} samples (ARD={self.ard}, d={X.shape[1]})...")
-        self.gp = self._build_gpr(n_features=X.shape[1])
+        if alpha is not None:
+            self.alpha_arg = alpha
+        self.gp = self._build_gpr(n_features=X.shape[1], n_samples=X.shape[0])
+        if kernel is not None:
+            self.gp.set_params(kernel=kernel, optimizer=None, n_restarts_optimizer=0)
         X_scaled = self.scaler_X.fit_transform(X)  # type: ignore
         self.gp.fit(X_scaled, y)
         self.is_fitted = True

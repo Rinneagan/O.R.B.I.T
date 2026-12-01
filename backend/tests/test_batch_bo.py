@@ -24,3 +24,14 @@ def test_batch_service(test_study, seeded_test_manager):
     assert data["status"] == "success"
     assert data["batchSize"] == 3
     assert len(data["batch"]) == 3
+
+
+def test_batch_with_per_trial_noise_grows_noise_vector(seeded_test_manager):
+    """Batch steps add believed points, so per-trial noise must grow with them."""
+    manager = seeded_test_manager
+    manager.spec.noise_model = "heteroscedastic"
+
+    res = manager.get_recommendation(batch_size=3)
+
+    assert res["status"] == "success"
+    assert len(res["batch"]) == 3
