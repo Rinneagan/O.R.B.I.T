@@ -5,6 +5,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Demo data ledgers bundled with the release (public UCI data only).
+SHIPPED_LEDGERS = ("qsar_toxicity_demo.csv",)
+
 
 def main() -> int:
     backend_dir = Path(__file__).resolve().parent
@@ -42,14 +45,26 @@ def main() -> int:
     if result.returncode != 0:
         return result.returncode
 
-    # Copy editable configs/ and results/ alongside ORBIT.exe
-    for folder_name in ("configs", "results"):
-        src = backend_dir / folder_name
-        dst = dist_app_dir / folder_name
+    # Ship a clean workspace beside ORBIT.exe: demo protocols plus only the
+    # data ledgers in SHIPPED_LEDGERS. Dev milestone configs, benchmark output,
+    # figures, test runs and .bak backups stay out of the release.
+    configs_dst = dist_app_dir / "configs"
+    results_dst = dist_app_dir / "results"
+    for dst in (configs_dst, results_dst):
+        if dst.exists():
+            shutil.rmtree(dst)
+
+    configs_dst.mkdir(parents=True)
+    for config in sorted((backend_dir / "configs").glob("*.yaml")):
+        if "milestone" not in config.name:
+            shutil.copy2(config, configs_dst / config.name)
+
+    data_dst = results_dst / "data"
+    data_dst.mkdir(parents=True)
+    for ledger in SHIPPED_LEDGERS:
+        src = backend_dir / "results" / "data" / ledger
         if src.exists():
-            if dst.exists():
-                shutil.rmtree(dst)
-            shutil.copytree(src, dst)
+            shutil.copy2(src, data_dst / ledger)
 
     print(f"\nBuild complete! Executable located at:\n  {dist_app_dir / 'ORBIT.exe'}")
     return 0
