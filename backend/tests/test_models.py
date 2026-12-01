@@ -52,3 +52,51 @@ def test_gp_rigorous_accuracy_noiseless_bowl():
     X_far = np.array([[100.0, 100.0]])
     _, std_far = gp.predict(X_far, return_std=True)  # type: ignore
     assert std_far[0] > float(np.mean(std_train)) + 0.5  # type: ignore
+
+
+def test_refit_on_identical_data_reuses_tuned_kernel():
+    """Identical data must give the identical model, served from the cache."""
+    from src.models import gp as gp_module
+
+    rng = np.random.default_rng(3)
+    X = rng.uniform(0, 10, size=(20, 2))
+    y = quadratic_bowl(X) + rng.normal(0, 0.1, size=20)
+
+    gp_module._KERNEL_CACHE.clear()
+    first = GaussianProcessModel()
+    first.fit(X, y)
+    assert len(gp_module._KERNEL_CACHE) == 1
+
+    second = GaussianProcessModel()
+    second.fit(X, y)
+    assert len(gp_module._KERNEL_CACHE) == 1
+    assert np.allclose(first.gp.kernel_.theta, second.gp.kernel_.theta)
+
+    changed = y.copy()
+    changed[0] += 1.0
+    GaussianProcessModel().fit(X, changed)
+    assert len(gp_module._KERNEL_CACHE) == 2
+
+
+def test_large_dataset_tuning_reaches_full_data_optimum(monkeypatch):
+    """Sample-then-refine tuning must match tuning on all data."""
+    from src.models import gp as gp_module
+
+    rng = np.random.default_rng(4)
+    X = rng.uniform(0, 10, size=(60, 2))
+    y = np.sin(X[:, 0]) * np.cos(X[:, 1]) + rng.normal(0, 0.05, size=60)
+
+    gp_module._KERNEL_CACHE.clear()
+    direct = GaussianProcessModel(n_restarts=3)
+    direct.fit(X, y)
+
+    gp_module._KERNEL_CACHE.clear()
+    monkeypatch.setattr(gp_module, "HYPERPARAM_FIT_MAX_SAMPLES", 30)
+    sampled = GaussianProcessModel(n_restarts=3)
+    sampled.fit(X, y)
+
+    assert np.isclose(
+        sampled.gp.log_marginal_likelihood_value_,
+        direct.gp.log_marginal_likelihood_value_,
+        atol=0.5,
+    )

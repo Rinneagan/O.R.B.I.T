@@ -4,10 +4,24 @@ import numpy as np
 from sklearn.gaussian_process import GaussianProcessRegressor
 from sklearn.gaussian_process.kernels import Matern, ConstantKernel, WhiteKernel
 from sklearn.preprocessing import MinMaxScaler
+import hashlib
 import logging
+from collections import OrderedDict
 from typing import Optional
 
 logger = logging.getLogger(__name__)
+
+# Above this many trials, hyperparameters are first tuned (with restarts) on a
+# fixed random sample, then refined with a single optimiser pass on all trials.
+# Each likelihood evaluation costs O(n^3), so the restarts run on the cheap
+# sample and only one pass pays the full-data cost.
+HYPERPARAM_FIT_MAX_SAMPLES = 200
+
+# Fitted kernels keyed by a hash of the training data and model settings.
+# Tuning is deterministic (fixed random_state), so reusing a cached kernel for
+# identical data gives exactly the same model without re-running the optimiser.
+_KERNEL_CACHE: "OrderedDict[str, object]" = OrderedDict()
+_KERNEL_CACHE_SIZE = 32
 
 class GaussianProcessModel:
     """
@@ -100,13 +114,59 @@ class GaussianProcessModel:
         logger.info(f"Fitting GP to {X.shape[0]} samples (ARD={self.ard}, d={X.shape[1]})...")
         if alpha is not None:
             self.alpha_arg = alpha
-        self.gp = self._build_gpr(n_features=X.shape[1], n_samples=X.shape[0])
-        if kernel is not None:
-            self.gp.set_params(kernel=kernel, optimizer=None, n_restarts_optimizer=0)
         X_scaled = self.scaler_X.fit_transform(X)  # type: ignore
+
+        if kernel is None:
+            cache_key = self._cache_key(X, y)
+            kernel = _KERNEL_CACHE.get(cache_key)
+            if kernel is None:
+                kernel = self._tune_kernel(X_scaled, np.asarray(y, dtype=float))
+                _KERNEL_CACHE[cache_key] = kernel
+                while len(_KERNEL_CACHE) > _KERNEL_CACHE_SIZE:
+                    _KERNEL_CACHE.popitem(last=False)
+            else:
+                _KERNEL_CACHE.move_to_end(cache_key)
+
+        self.gp = self._build_gpr(n_features=X.shape[1], n_samples=X.shape[0])
+        self.gp.set_params(kernel=kernel, optimizer=None, n_restarts_optimizer=0)
         self.gp.fit(X_scaled, y)
         self.is_fitted = True
         logger.info(f"Fitted GP Kernel: {self.gp.kernel_}")
+
+    def _cache_key(self, X: np.ndarray, y: np.ndarray) -> str:
+        h = hashlib.sha256()
+        for arr in (X, y, self.alpha_arg if self.alpha_arg is not None else np.array([])):
+            arr = np.ascontiguousarray(np.asarray(arr, dtype=float))
+            h.update(str(arr.shape).encode())
+            h.update(arr.tobytes())
+        h.update(repr((self.ard, self.n_restarts, sorted(self.k_conf.items()),
+                       self.config["n_restarts_optimizer"])).encode())
+        return h.hexdigest()
+
+    def _tune_kernel(self, X_scaled: np.ndarray, y: np.ndarray):
+        """Optimise kernel hyperparameters, on a fixed sample for large datasets."""
+        n = len(y)
+        idx = np.arange(n)
+        if n > HYPERPARAM_FIT_MAX_SAMPLES:
+            idx = np.sort(np.random.default_rng(42).choice(n, HYPERPARAM_FIT_MAX_SAMPLES, replace=False))
+        saved_alpha = self.alpha_arg
+        if saved_alpha is not None and np.ndim(saved_alpha) > 0:
+            self.alpha_arg = np.asarray(saved_alpha, dtype=float)[idx]
+        try:
+            tuner = self._build_gpr(n_features=X_scaled.shape[1], n_samples=len(idx))
+            tuner.fit(X_scaled[idx], y[idx])
+        finally:
+            self.alpha_arg = saved_alpha
+        if len(idx) == n:
+            return tuner.kernel_
+
+        # The sample only finds a good starting point. One optimiser pass on
+        # all trials from there reaches the full-data optimum (the sample's
+        # own optimum can fit the full data noticeably worse).
+        refiner = self._build_gpr(n_features=X_scaled.shape[1], n_samples=n)
+        refiner.set_params(kernel=tuner.kernel_, n_restarts_optimizer=0)
+        refiner.fit(X_scaled, y)
+        return refiner.kernel_
 
     def get_length_scales(self) -> np.ndarray:
         """Extract fitted Matérn length scales (1D array of length d)."""
