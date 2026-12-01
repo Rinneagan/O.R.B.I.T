@@ -4,7 +4,7 @@ import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtGui import QFont, QFontDatabase
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QApplication, QPushButton
 from matplotlib import rcParams
 
@@ -126,11 +126,11 @@ def test_main_window_starts_at_home_and_opens_selected_study(monkeypatch):
     assert window.toolbar_run_button.text() == "Run / Recommend"
     assert window.toolbar_export_button.text() == "Export"
     assert not hasattr(window, "study_selector")
-    assert window.font().families()[:2] == ["Inter", "Segoe UI"]
-    assert window.font().styleHint() == QFont.StyleHint.SansSerif
-    assert "Inter" in QFontDatabase.families()
+    assert window.font().families()[:2] == ["Monaco", "Consolas"]
+    assert window.font().styleHint() == QFont.StyleHint.Monospace
     assert app.font().pointSize() > 0
-    assert rcParams["font.family"] == ["Inter"]
+    assert rcParams["font.family"] == ["monospace"]
+    assert rcParams["font.monospace"][0] == "Monaco"
 
     window.home_search.setText("second")
     app.processEvents()

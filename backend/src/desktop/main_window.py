@@ -4,6 +4,7 @@ import csv
 import html
 import json
 import logging
+import os
 from pathlib import Path
 import sys
 from typing import Any, Callable, Dict, List, Optional
@@ -46,27 +47,44 @@ from src.desktop.widgets.protocol_dialog import ProtocolBuilderDialog
 logger = logging.getLogger(__name__)
 
 
-def _inter_font_path() -> Path:
-    bundle_dir = Path(
-        getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2])
-    )
-    return bundle_dir / "assets" / "fonts" / "Inter-Variable.ttf"
+# Monaco is Apple's proprietary font, so it is never bundled: it is used when
+# installed on the machine, with standard Windows monospace fonts as fallback.
+APP_FONT_FAMILIES = ["Monaco", "Consolas", "Courier New"]
 
 
-def _load_inter_font() -> bool:
-    font_path = _inter_font_path()
-    if not font_path.is_file():
-        logger.warning("Bundled Inter font is missing at %s; using the system fallback.", font_path)
-        return False
-    if QFontDatabase.addApplicationFont(str(font_path)) < 0:
-        logger.warning("Qt could not load the bundled Inter font from %s.", font_path)
+def _system_monaco_path() -> Optional[Path]:
+    """Return an installed Monaco font file (per-user or system-wide), if any."""
+    font_dirs = []
+    local_appdata = os.environ.get("LOCALAPPDATA")
+    if local_appdata:
+        font_dirs.append(Path(local_appdata) / "Microsoft" / "Windows" / "Fonts")
+    font_dirs.append(Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts")
+    for font_dir in font_dirs:
+        for name in ("Monaco.ttf", "monaco.ttf"):
+            candidate = font_dir / name
+            if candidate.is_file():
+                return candidate
+    return None
+
+
+def _register_monaco_font() -> bool:
+    """Make an installed Monaco available to Qt and Matplotlib."""
+    qt_ok = "Monaco" in QFontDatabase.families()
+    font_path = _system_monaco_path()
+    if font_path is None:
+        if not qt_ok:
+            logger.info("Monaco is not installed; using %s.", APP_FONT_FAMILIES[1:])
+        return qt_ok
+    if not qt_ok and QFontDatabase.addApplicationFont(str(font_path)) < 0:
+        logger.warning("Qt could not load Monaco from %s.", font_path)
         return False
     font_manager.fontManager.addfont(str(font_path))
     return True
 
 
-def _configure_matplotlib_font(inter_loaded: bool) -> None:
-    rcParams["font.family"] = ["Inter"] if inter_loaded else ["Segoe UI", "Arial"]
+def _configure_matplotlib_font() -> None:
+    rcParams["font.family"] = ["monospace"]
+    rcParams["font.monospace"] = APP_FONT_FAMILIES + ["DejaVu Sans Mono"]
     rcParams["axes.unicode_minus"] = False
 
 
@@ -74,15 +92,15 @@ APP_STYLESHEET = """
 QMainWindow, QWidget {
     background-color: #f7f6f2;
     color: #0f172a;
-    font-family: "Inter", "Segoe UI", Arial, sans-serif;
+    font-family: "Monaco", "Consolas", "Courier New", monospace;
     font-size: 10pt;
 }
 QToolTip {
-    font-family: "Inter", "Segoe UI", Arial, sans-serif;
+    font-family: "Monaco", "Consolas", "Courier New", monospace;
     font-size: 9pt;
 }
 QMenuBar, QMenu, QToolBar, QStatusBar {
-    font-family: "Inter", "Segoe UI", Arial, sans-serif;
+    font-family: "Monaco", "Consolas", "Courier New", monospace;
     font-size: 9pt;
 }
 QMenuBar {
@@ -229,14 +247,15 @@ class OrbitMainWindow(QMainWindow):
         self.resize(1440, 900)
         self.setMinimumSize(760, 560)
         app_font = QFont()
-        app_font.setFamilies(["Inter", "Segoe UI", "Arial"])
-        app_font.setStyleHint(QFont.StyleHint.SansSerif)
+        _register_monaco_font()
+        app_font = QFont()
+        app_font.setFamilies(APP_FONT_FAMILIES)
+        app_font.setStyleHint(QFont.StyleHint.Monospace)
         app_font.setPointSize(10)
-        inter_loaded = _load_inter_font()
         QApplication.setFont(app_font)
         self.setFont(app_font)
         self.setStyleSheet(APP_STYLESHEET)
-        _configure_matplotlib_font(inter_loaded)
+        _configure_matplotlib_font()
 
         self.protocols: List[Dict[str, str]] = []
         self.active_config: Optional[str] = None
